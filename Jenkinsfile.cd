@@ -1,0 +1,114 @@
+/*
+ * Parameterized Pipeline - CONTINUOUS DELIVERY / DEPLOYMENT
+ * ---------------------------------------------------------
+ * Copy this file into a separate Jenkins Pipeline job, for example
+ * "SQE_Final_CD". It deploys an artifact that was previously archived by
+ * the CI job "SQE_Final_Project/main".
+ *
+ * IMPORTANT: CD does NOT rebuild the React source. It only extracts the
+ * archived production build and packages it with the archived Dockerfile.
+ */
+pipeline {
+  agent { label 'linux && docker' }
+
+  parameters {
+    string(
+      name: 'CI_BUILD_NUMBER',
+      defaultValue: '',
+      description: 'Main-branch CI build number whose react-app-<n>.tar.gz artifact will be deployed.'
+    )
+    choice(
+      name: 'ENVIRONMENT',
+      choices: ['DEV', 'TEST', 'ACC', 'PROD'],
+      description: 'Target environment (container name and host port are unique per environment).'
+    )
+  }
+
+  options {
+    timestamps()
+    disableConcurrentBuilds()
+  }
+
+  environment {
+    CI_JOB           = 'SQE_Final_Project/main'
+    IMAGE_NAME       = 'sqe-react-app'
+    SELECTED_CI_BUILD = "${params.CI_BUILD_NUMBER}"
+    TARGET_ENV       = "${params.ENVIRONMENT}"
+  }
+
+  stages {
+    stage('Validate Parameters') {
+      steps {
+        script {
+          if (!params.CI_BUILD_NUMBER?.trim()) {
+            error('CI_BUILD_NUMBER is required.')
+          }
+          if (!(params.CI_BUILD_NUMBER ==~ /\d+/)) {
+            error('CI_BUILD_NUMBER must be a positive integer.')
+          }
+        }
+        echo "Selected CI build number: ${env.SELECTED_CI_BUILD}"
+        echo "Target environment: ${env.TARGET_ENV}"
+      }
+    }
+
+    stage('Retrieve Artifact') {
+      steps {
+        deleteDir()
+        checkout scm
+        copyArtifacts(
+          projectName: env.CI_JOB,
+          selector: specific(env.SELECTED_CI_BUILD),
+          filter: "react-app-${env.SELECTED_CI_BUILD}.tar.gz",
+          target: 'artifacts',
+          flatten: true
+        )
+        sh 'ls -lh artifacts/'
+      }
+    }
+
+    stage('Extract Artifact') {
+      steps {
+        sh '''
+          set -e
+          mkdir -p deploy
+          tar -xzf artifacts/react-app-${SELECTED_CI_BUILD}.tar.gz -C deploy
+          echo "Extracted files:"
+          find deploy -maxdepth 2 -type f | sort
+        '''
+      }
+    }
+
+    stage('Build Docker Image') {
+      steps {
+        sh 'docker build -t ${IMAGE_NAME}:ci-${SELECTED_CI_BUILD} deploy'
+      }
+    }
+
+    stage('Deploy Container') {
+      steps {
+        script {
+          def ports = [DEV: 3001, TEST: 3002, ACC: 3003, PROD: 3004]
+          def hostPort = ports[params.ENVIRONMENT]
+          def containerName = "react-app-${params.ENVIRONMENT.toLowerCase()}"
+
+          sh "docker rm -f ${containerName} || true"
+          sh "docker run -d --name ${containerName} -p ${hostPort}:80 ${env.IMAGE_NAME}:ci-${env.SELECTED_CI_BUILD}"
+
+          echo "Deployed CI build ${env.SELECTED_CI_BUILD} to ${params.ENVIRONMENT}"
+          echo "Container: ${containerName}"
+          echo "Application URL: http://<docker-host>:${hostPort}"
+        }
+      }
+    }
+  }
+
+  post {
+    success {
+      echo "CD deployment of CI build ${env.SELECTED_CI_BUILD} to ${params.ENVIRONMENT} succeeded."
+    }
+    failure {
+      echo "CD deployment failed. Check that CI build ${env.SELECTED_CI_BUILD} on main archived a matching artifact."
+    }
+  }
+}
