@@ -63,7 +63,7 @@ pipeline {
           timeout(time: 5, unit: 'MINUTES') {
             sh '''
               set -e
-              TASK=$(grep ceTaskId report-task.txt | cut -d= -f2)
+              TASK=$(grep ceTaskId .scannerwork/report-task.txt | cut -d= -f2)
               parse() { node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(eval('JSON.parse(s).'+process.argv[1]))}catch(e){console.log('UNKNOWN')}})" "$1"; }
               for i in $(seq 1 60); do
                 TASK_STATUS=$(curl -s -H "Authorization: Bearer $SONAR_TOKEN" "http://host.docker.internal:9000/api/ce/task?id=$TASK" | parse task.status)
