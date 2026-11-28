@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { calculateLetterGrade } from './utils/gradeCalculator'
 
 export default function App() {
   const [grades, setGrades] = useState('85, 90, 72')
@@ -11,7 +10,6 @@ export default function App() {
     .map(Number)
 
   let averageText = ''
-  let letterText = ''
   let errorText = ''
 
   if (values.length === 0) {
@@ -21,7 +19,6 @@ export default function App() {
   } else {
     const average = values.reduce((sum, value) => sum + value, 0) / values.length
     averageText = average.toFixed(2)
-    letterText = calculateLetterGrade(average)
   }
 
   return (
@@ -39,7 +36,6 @@ export default function App() {
 
       <div className="result">
         <p>Average: <strong data-testid="average">{averageText}</strong></p>
-        <p>Letter grade: <strong data-testid="letter">{letterText}</strong></p>
       </div>
 
       {errorText && <p className="error" role="alert">{errorText}</p>}

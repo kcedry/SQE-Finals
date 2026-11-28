@@ -7,7 +7,6 @@ describe('Average Grade Calculator screen', () => {
   it('shows the average for the starting grades', () => {
     render(<App />)
     expect(screen.getByTestId('average')).toHaveTextContent('82.33')
-    expect(screen.getByTestId('letter')).toHaveTextContent('B')
   })
 
   it('updates the average when grades are entered', async () => {
@@ -17,7 +16,6 @@ describe('Average Grade Calculator screen', () => {
     await user.clear(input)
     await user.type(input, '90, 100')
     expect(screen.getByTestId('average')).toHaveTextContent('95.00')
-    expect(screen.getByTestId('letter')).toHaveTextContent('A')
   })
 
   it('shows an error when a grade is outside the range', async () => {

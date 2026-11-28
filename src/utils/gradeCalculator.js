@@ -94,3 +94,13 @@ export function classifyGPA(gpa) {
   if (gpa >= 2.0) return 'Good Standing'
   return 'Academic Probation'
 }
+
+/**
+ * NEW: classify honors standing.
+ * Intentionally left without unit tests for the Part 8 quality-gate demo.
+ */
+export function classifyHonors(score, withHonors) {
+  if (withHonors && score >= 90) return 'With Honors'
+  if (score >= 75) return 'Pass'
+  return 'No Honors'
+}
